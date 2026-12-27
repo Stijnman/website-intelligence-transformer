@@ -1,0 +1,3 @@
+# Dependencies used by isolated HTML parser regression tests (see requirements.txt).
+beautifulsoup4>=4.12.0
+lxml>=5.0.0
