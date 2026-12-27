@@ -61,6 +61,22 @@ def fetch(url: str, timeout: int = 20) -> tuple[Optional[requests.Response], Opt
         return None, str(exc)
 
 
+def _http_link_host(url: str) -> Optional[tuple[str, Optional[int]]]:
+    """Return a comparable HTTP(S) host/port, or None for unusable link metadata."""
+    try:
+        parsed = urlparse(url)
+        host = parsed.hostname
+        if (parsed.scheme not in ("http", "https") or not host
+                or parsed.username is not None or parsed.password is not None
+                or any(c.isspace() for c in parsed.netloc)):
+            return None
+        port = parsed.port  # Validates malformed or out-of-range ports.
+        default_port = 80 if parsed.scheme == "http" else 443
+        return host.casefold(), None if port == default_port else port
+    except ValueError:
+        return None
+
+
 def analyze_html(url: str, html: str, status_code: int, load_bytes: int) -> PageIntel:
     soup = BeautifulSoup(html, "lxml")
     issues: List[str] = []
@@ -121,15 +137,22 @@ def analyze_html(url: str, html: str, status_code: int, load_bytes: int) -> Page
     elif images:
         wins.append("All images have alt text")
 
-    base_host = urlparse(url).netloc
+    base_host = _http_link_host(url)
     internal = external = 0
     for a in soup.find_all("a", href=True):
         href = a["href"].strip()
-        if href.startswith(("#", "mailto:", "tel:", "javascript:")):
+        if not href or href.startswith("#"):
             continue
-        abs_url = urljoin(url, href)
-        host = urlparse(abs_url).netloc
-        if host == base_host or not host:
+        try:
+            raw_link = urlparse(href)
+            if raw_link.scheme and (raw_link.scheme not in ("http", "https") or not raw_link.netloc):
+                continue
+            host = _http_link_host(urljoin(url, href))
+        except ValueError:
+            continue
+        if host is None or base_host is None:
+            continue
+        if host == base_host:
             internal += 1
         else:
             external += 1
