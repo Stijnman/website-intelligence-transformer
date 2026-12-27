@@ -93,12 +93,12 @@ jobs:
           EVENT_HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
         run: bash scripts/check-scan-range.sh
       - name: Check for hardcoded secrets
-        uses: trufflesecurity/trufflehog@main
+        uses: trufflesecurity/trufflehog@de08ba546b29b41af0a67d8eb5e2e85f60182a3c # built-in --fail
         with:
           path: ./
           base: ${{ steps.scan-range.outputs.base }}
           head: ${{ steps.scan-range.outputs.head }}
-          extra_args: --debug --only-verified --fail
+          extra_args: --debug --only-verified
 
   pre-commit:
     name: Pre-commit Hooks
